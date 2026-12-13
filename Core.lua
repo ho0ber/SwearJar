@@ -14,6 +14,7 @@ ns.issecret = issecret
 
 ns.ICON = "Interface\\Icons\\INV_Misc_Coin_03"
 ns.COIN = "Interface\\MoneyFrame\\UI-SilverIcon" -- the round silver coin of money displays
+ns.JAR = 1387609 -- file id of the glass jar item icon ("Jar of Snow"); its file name has a space in it
 
 ns.DEFAULTS = {
   announce = true,      -- announce it when a guildmate kills a grey

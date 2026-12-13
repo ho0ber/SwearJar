@@ -367,12 +367,23 @@ local function CreateButton()
   bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
   bg:SetSize(modern and 24 or 20, modern and 24 or 20)
   bg:SetPoint("CENTER", 0, 1)
-  -- A round coin, not the square item icon: a square picture loses its corners (and most of the coin)
-  -- behind the ring.
+  -- The jar is a square item icon, so it is cut to a circle that fills the ring's opening; left square,
+  -- its corners would poke out from under the ring.
   local icon = button:CreateTexture(nil, "ARTWORK")
-  icon:SetTexture(ns.COIN)
-  icon:SetSize(16, 16)
+  icon:SetTexture(ns.JAR)
+  -- The jar fills its picture from top to bottom, so the whole picture is shown, a little smaller than
+  -- the 20 pixel opening: any larger and the circle cuts off the lid and the base.
   icon:SetPoint("CENTER", 0, 1)
+  if button.CreateMaskTexture then
+    icon:SetSize(18, 18)
+    local mask = button:CreateMaskTexture()
+    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetSize(20, 20)
+    mask:SetPoint("CENTER", 0, 1)
+    icon:AddMaskTexture(mask)
+  else
+    icon:SetSize(14, 14)
+  end
   local border = button:CreateTexture(nil, "OVERLAY")
   border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
   border:SetSize(modern and 50 or 53, modern and 50 or 53)
