@@ -384,17 +384,38 @@ end
 ------------------------------------------------------------------------------------------------
 -- Announcements
 ------------------------------------------------------------------------------------------------
+-- An announcement text as it may travel and be shown: no escape codes (colours, pictures, links, line
+-- breaks), no control characters, at most 200 bytes. nil if nothing is left.
+function ns.CleanText(s)
+  if type(s) ~= "string" or issecret(s) then return nil end
+  s = s:gsub("[|%c]", "")
+  if #s > 200 then
+    s = s:sub(1, 200):gsub("[\192-\255][\128-\191]*$", "") -- no character cut in half at the end
+  end
+  s = s:match("^%s*(.-)%s*$")
+  if s == "" then return nil end
+  return s
+end
+
+-- The wording this player has chosen for their own kills. It travels with each kill (Sync), so that
+-- everybody sees the killer's wording, not their own.
 function ns.MessageText()
   local s = ns.settings
-  if s.message == "custom" and type(s.custom) == "string" and s.custom ~= "" then return s.custom end
-  for _, m in ipairs(ns.MESSAGES) do
-    if m.key == s.message then return m.text end
+  local text
+  if s.message == "custom" then
+    text = ns.CleanText(s.custom)
+  else
+    for _, m in ipairs(ns.MESSAGES) do
+      if m.key == s.message then text = m.text end
+    end
   end
-  return ns.MESSAGES[1].text
+  return text or ns.MESSAGES[1].text
 end
 
 -- Print the announcement for `count` grey kills by `key`. `force` ignores the on/off settings (test command).
-function ns.Announce(key, count, force)
+-- `theirs` is the wording the killer sent along; without one (a guildmate on an older version) it is the
+-- standard wording.
+function ns.Announce(key, count, force, theirs)
   local s = ns.settings
   if not force then
     if key == ns.me then
@@ -404,7 +425,8 @@ function ns.Announce(key, count, force)
     end
   end
   local name = ns.ColoredName(key)
-  local text, found = ns.MessageText():gsub("<[Nn]ame>", function() return name end)
+  local wording = key == ns.me and ns.MessageText() or ns.CleanText(theirs) or ns.MESSAGES[1].text
+  local text, found = wording:gsub("<[Nn]ame>", function() return name end)
   if found == 0 then text = name .. ": " .. text end
   if count and count > 1 then text = text .. " (x" .. count .. ")" end
   -- Banner, chat line or both. If neither is on, or the banner cannot be shown, the chat line it is.

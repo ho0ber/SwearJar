@@ -2,7 +2,7 @@
 ## Title: SwearJar
 ## Notes: Guild leaderboard of grey kills in world PvP. Every grey player you kill puts a silver in the jar.
 ## Author: Hoober
-## Version: 0.1.1
+## Version: 0.1.2
 ## SavedVariables: SwearJarDB
 ## IconTexture: Interface\Icons\INV_Misc_Coin_03
 ## AddonCompartmentFunc: SwearJar_OnAddonCompartmentClick

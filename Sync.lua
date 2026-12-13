@@ -11,6 +11,10 @@
 --                 (or to anyone, on a retry).
 --   E  entries    a piece of a ledger. Each piece can be merged on its own; merging never double-counts.
 --   K  kill       my own grey kill(s), sent as they happen. Also what triggers the announcement.
+--   M  message    the wording I chose for my announcements, sent just ahead of each K. A message of its
+--                 own, not a field of K, so that versions from before it existed (which drop kinds they
+--                 do not know) still read K as they always did. A kill that arrives without one (the two
+--                 swapped places, or the killer runs such a version) waits a moment before it is announced.
 --
 -- Nothing here is urgent except K: sends go through one queue at about a message a second, replies wait a
 -- random moment so that one client answers instead of thirty, and all work is done in small pieces from a
@@ -54,6 +58,9 @@ local function Clear()
   S.flow = {}    -- [peer] = when a piece of history last came from them
   S.killBuf, S.killNew, S.killAt = {}, 0, nil
   S.names = {}  -- [key] = { name, class } heard before the row existed
+  S.say = {}    -- [key] = the announcement wording that player last sent
+  S.sayAt = {}  -- [key] = when it came, until a kill has used it
+  S.pend = {}   -- [key] = { count, at }: announcements waiting a moment for their wording
   S.peers, S.peerCount = {}, 0 -- [key] = when last heard from
   S.digestAt, S.lastMatch = nil, nil
   S.asked = nil -- when I last sent a digest that nobody has answered yet
@@ -339,6 +346,8 @@ local function FlushKills()
   for _, run in ipairs(ns.Runs(row.log, first)) do
     if stamps[run[1]] then runs[#runs + 1] = run end
   end
+  -- My wording first, so that it is there when the kill arrives.
+  if new > 0 then Push(1, "M;" .. ns.me .. ";" .. ns.MessageText()) end
   local head = ("K;%s;%s;%s;%s;"):format(ns.me, Enc(row.g), Enc(#row.log), Enc(row.h))
   local i, firstPiece = 1, true
   repeat
@@ -355,6 +364,7 @@ end
 -- Receiving
 ------------------------------------------------------------------------------------------------
 local HANDLERS = {}
+local SAY_FRESH, SAY_WAIT = 5, 0.8 -- how long a wording waits for its kill, and a kill for its wording
 
 function HANDLERS.D(from, rest, now)
   local f = Split(rest, ";")
@@ -450,7 +460,32 @@ function HANDLERS.K(from, rest, now)
     local list = ns.DecodeRuns(payload)
     if list then Absorb(from, row, list, now) end
   end
-  if new > 0 then ns.Announce(from, math.min(new, 99)) end
+  if new > 0 then
+    new = math.min(new, 99)
+    local at = S.sayAt[from]
+    if at and now - at <= SAY_FRESH then
+      S.sayAt[from] = nil
+      ns.Announce(from, new, false, S.say[from])
+    else
+      local p = S.pend[from]
+      if p then
+        p.count = math.min(p.count + new, 99)
+      else
+        S.pend[from] = { count = new, at = now + SAY_WAIT }
+      end
+    end
+  end
+end
+
+function HANDLERS.M(from, rest, now)
+  S.say[from] = ns.CleanText(rest)
+  local p = S.pend[from]
+  if p then
+    S.pend[from] = nil
+    ns.Announce(from, p.count, false, S.say[from])
+  else
+    S.sayAt[from] = now
+  end
 end
 
 function S.OnMessage(prefix, text, channel)
@@ -512,6 +547,13 @@ end
 function S.Tick(now)
   if not ns.guild or not S.queue then return end
   if S.killAt and now >= S.killAt then FlushKills() end
+  for key, p in pairs(S.pend) do
+    if p.at <= now then
+      -- No wording came: the one they used last, or the standard one.
+      S.pend[key] = nil
+      ns.Announce(key, p.count, false, S.say[key])
+    end
+  end
   if S.digestAt and now >= S.digestAt then
     if next(S.want) then
       S.digestAt = now + 60 -- still catching up: my digest would only say what everybody knows

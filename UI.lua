@@ -605,12 +605,12 @@ local function SetCustom(text)
   if text == "" then return end
   ns.settings.custom = text
   ns.settings.message = "custom"
-  ns.Say("announcement set. It will read:")
+  ns.Say("announcement set. For your kills, the guild will see:")
   ns.Announce(ns.me, 1, true)
 end
 
 StaticPopupDialogs["SWEARJAR_CUSTOM"] = {
-  text = "Announcement text.\nWrite <name> where the killer's name goes.",
+  text = "What guild members with SwearJar see when you kill a grey.\nWrite <name> where your name goes.",
   button1 = ACCEPT,
   button2 = CANCEL,
   hasEditBox = true,
@@ -656,25 +656,26 @@ local function RegisterSettings()
     "Open the leaderboard. Also on the minimap button, in the addon list by the minimap, and bindable "
       .. "under Key Bindings > SwearJar.")
   Settings.CreateCheckbox(category, Add("announce", "Announce guildmates' grey kills"),
-    "Tell me when a guildmate with SwearJar kills a grey player. Only you see it.")
+    "Show it on my screen when a guildmate with SwearJar kills a grey player, in the wording they chose.")
   Settings.CreateCheckbox(category, Add("announceSelf", "Announce my own grey kills"),
-    "Tell me the same way when I kill a grey player myself. Only you see it.")
+    "Show it on my screen as well when I kill a grey player myself. Guildmates see it either way.")
   Settings.CreateCheckbox(category, Add("banner", "Banner"),
     "Announce with a banner across the screen, like the death notices of hardcore realms.")
   AddButton("Banner position", "Move", function() ns.MoveBanner() end,
     "Put the banner on screen to drag it somewhere else. Right-click it when done.")
   Settings.CreateCheckbox(category, Add("chat", "Chat line"),
     "Announce with a line in chat. With both this and the banner off, a chat line is still printed.")
-  Settings.CreateDropdown(category, Add("message", "Announcement", function(_, value)
+  Settings.CreateDropdown(category, Add("message", "My announcement", function(_, value)
     if value == "custom" then StaticPopup_Show("SWEARJAR_CUSTOM") end
   end), function()
     local c = Settings.CreateControlTextContainer()
     for _, m in ipairs(ns.MESSAGES) do c:Add(m.key, m.text) end
     c:Add("custom", "Custom: " .. tostring(db.custom))
     return c:GetData()
-  end, "What the announcement says. <name> stands for the killer. Pick Custom to write your own.")
+  end, "What guild members with SwearJar see when you kill a grey player. <name> stands for your name. "
+    .. "Pick Custom to write your own. Their kills show in the wording they chose.")
   AddButton("Custom announcement", "Edit", function() StaticPopup_Show("SWEARJAR_CUSTOM") end,
-    "Write your own announcement. Use <name> for the killer's name.")
+    "Write your own announcement for your kills. Use <name> for your name.")
   Settings.CreateCheckbox(category, Add("sound", "Coin sound"),
     "Play a coin sound with each announcement.")
   Settings.CreateCheckbox(category, Add("minimap", "Minimap button", UpdateButton),
@@ -761,7 +762,7 @@ local function Slash(msg)
     ns.Say("commands:")
     print("  /swearjar - open or close the leaderboard")
     print("  /swearjar options - open the settings")
-    print("  /swearjar message <text> - set a custom announcement (<name> = the killer)")
+    print("  /swearjar message <text> - the announcement the guild sees for your kills (<name> = you)")
     print("  /swearjar test - show the announcement")
     print("  /swearjar banner [reset] - move the announcement banner, or put it back")
     print("  /swearjar minimap - show or hide the minimap button")
