@@ -457,9 +457,37 @@ local function PlaceBanner()
   end
 end
 
-local function LockBanner()
+local LockBanner
+
+-- The banner takes the mouse only while it is being placed. Its mouse scripts exist only then as well:
+-- the client turns mouse input on for any frame that is given one, whatever EnableMouse said before.
+local function BannerMouse(on)
+  if on then
+    banner:RegisterForDrag("LeftButton")
+    banner:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    banner:SetScript("OnDragStop", function(self)
+      self:StopMovingOrSizing()
+      local point, _, relPoint, x, y = self:GetPoint(1)
+      ns.settings.bannerPos = { point, relPoint, x, y }
+    end)
+    banner:SetScript("OnMouseUp", function(_, mouse)
+      if mouse == "RightButton" then LockBanner() end
+    end)
+  else
+    banner:StopMovingOrSizing()
+    banner:RegisterForDrag()
+    banner:SetScript("OnDragStart", nil)
+    banner:SetScript("OnDragStop", nil)
+    banner:SetScript("OnMouseUp", nil)
+  end
+  banner:EnableMouse(on)
+  if banner.SetMouseClickEnabled then banner:SetMouseClickEnabled(on) end
+  if banner.SetMouseMotionEnabled then banner:SetMouseMotionEnabled(on) end
+end
+
+function LockBanner()
   banner.unlocked = nil
-  banner:EnableMouse(false)
+  BannerMouse(false)
   banner.hint:Hide()
   banner:Hide()
 end
@@ -491,7 +519,6 @@ local function CreateBanner()
   banner:SetFrameStrata("HIGH")
   banner:SetClampedToScreen(true)
   banner:SetMovable(true)
-  banner:EnableMouse(false) -- never in the way of clicks, except while it is being placed
   banner:Hide()
   PlaceBanner()
 
@@ -547,16 +574,7 @@ local function CreateBanner()
   end
 
   banner:SetScript("OnUpdate", BannerOnUpdate)
-  banner:RegisterForDrag("LeftButton")
-  banner:SetScript("OnDragStart", function(self) if self.unlocked then self:StartMoving() end end)
-  banner:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    local point, _, relPoint, x, y = self:GetPoint(1)
-    ns.settings.bannerPos = { point, relPoint, x, y }
-  end)
-  banner:SetScript("OnMouseUp", function(self, mouse)
-    if mouse == "RightButton" and self.unlocked then LockBanner() end
-  end)
+  BannerMouse(false) -- never in the way of clicks, except while it is being placed
 end
 
 -- Show the banner for an announcement by `key`. Returns true when it will be shown.
@@ -587,7 +605,7 @@ function ns.MoveBanner(reset)
   end
   for i = #bannerQueue, 1, -1 do bannerQueue[i] = nil end
   banner.unlocked = true
-  banner:EnableMouse(true)
+  BannerMouse(true)
   banner.hint:Show()
   local name = ns.ColoredName(ns.me)
   local text, found = ns.MessageText():gsub("<[Nn]ame>", function() return name end)
